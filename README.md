@@ -40,7 +40,6 @@ for module boundaries and design decisions.
 
 ## Screenshots
 
-![Landing Page](docs/screenshots/phase1-landing.png)
 ![Dashboard](docs/screenshots/phase1-dashboard.png)
 ![Details Panel](docs/screenshots/phase1-details-panel.png)
 ![ChatSphere Screenshot 1](docs/screenshots/76d2a2bf-9239-45c0-81ec-b6acabd003a5.jpg)
