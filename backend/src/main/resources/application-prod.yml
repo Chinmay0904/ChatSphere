@@ -1,0 +1,27 @@
+# Production profile. Every secret/infrastructure coordinate is mandatory:
+# no fallback values are defined here, so boot fails fast if one is missing.
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${POSTGRES_USER}
+    password: ${POSTGRES_PASSWORD}
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+      password: ${SPRING_DATA_REDIS_PASSWORD}
+  kafka:
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS}
+
+server:
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      cookie:
+        # Requires HTTPS. Compose sets SESSION_COOKIE_SECURE=false for its local HTTP stack.
+        secure: ${SESSION_COOKIE_SECURE:true}
+
+management:
+  endpoint:
+    health:
+      show-details: never

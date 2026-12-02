@@ -1,0 +1,12 @@
+target/
+.git/
+.github/
+.env
+.env.*
+docs/
+*.md
+*.log
+.idea/
+.vscode/
+Dockerfile
+.dockerignore
