@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { ChatMessage } from '@/types';
+import { uploadAttachment } from '@/lib/api/attachments';
 import {
   deleteMessageRequest,
   editMessageRequest,
@@ -11,9 +12,18 @@ import { queryClient } from '@/lib/queryClient';
 interface ChatState {
   /** Optimistic messages per conversation, kept until the server confirms or the send fails. */
   outbox: Record<string, ChatMessage[]>;
-  send: (conversationId: string, content: string) => Promise<void>;
+  send: (conversationId: string, content: string) => Promise<ChatMessage | null>;
+  /** Sends a message and attaches the file to the persisted row. */
+  sendAttachment: (
+    conversationId: string,
+    file: File,
+    options?: { durationMs?: number; label?: string },
+  ) => Promise<ChatMessage | null>;
   retry: (conversationId: string, message: ChatMessage) => Promise<void>;
   confirm: (clientMessageId: string | null) => void;
+  /** The message the composer is currently replying to, if any. */
+  replyingTo: ChatMessage | null;
+  setReplyingTo: (message: ChatMessage | null) => void;
   /** Per-conversation edit/delete/search state */
   editingMessage: string | null;
   deletingMessage: string | null;
@@ -66,13 +76,15 @@ function clearAckTimer(clientMessageId: string): void {
   }
 }
 
-
-export const useChatStore = create<ChatState>((set) => ({
+export const useChatStore = create<ChatState>((set, get) => ({
   outbox: {},
+  replyingTo: null,
+
+  setReplyingTo: (message) => set({ replyingTo: message }),
 
   send: async (conversationId, content) => {
     const trimmed = content.trim();
-    if (!trimmed) return;
+    if (!trimmed) return null;
 
     const message = optimisticMessage(conversationId, trimmed);
     set((state) => ({
@@ -82,7 +94,27 @@ export const useChatStore = create<ChatState>((set) => ({
       },
     }));
 
-    await deliver(conversationId, message, set);
+    return deliver(conversationId, message, set);
+  },
+
+  sendAttachment: async (conversationId, file, options) => {
+    const isAudio = file.type.startsWith('audio/');
+    const isImage = file.type.startsWith('image/');
+    const label =
+      options?.label ??
+      (isAudio ? '🎤 Voice message' : isImage ? `📷 ${file.name}` : `📎 ${file.name}`);
+
+    const sent = await get().send(conversationId, label);
+    if (!sent) return null;
+
+    await uploadAttachment(sent.id, file, options?.durationMs);
+
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['attachments', conversationId] }),
+      queryClient.invalidateQueries({ queryKey: ['messages', conversationId] }),
+    ]);
+
+    return sent;
   },
 
   retry: async (conversationId, message) => {
@@ -127,6 +159,7 @@ export const useChatStore = create<ChatState>((set) => ({
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['messages', conversationId] }),
         queryClient.invalidateQueries({ queryKey: ['conversations'] }),
+        queryClient.invalidateQueries({ queryKey: ['replies', conversationId] }),
       ]);
     } catch {
       // ignored - keep UI in last known state
@@ -143,6 +176,9 @@ export const useChatStore = create<ChatState>((set) => ({
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['messages', conversationId] }),
         queryClient.invalidateQueries({ queryKey: ['conversations'] }),
+        queryClient.invalidateQueries({ queryKey: ['attachments', conversationId] }),
+        queryClient.invalidateQueries({ queryKey: ['reactions', conversationId] }),
+        queryClient.invalidateQueries({ queryKey: ['replies', conversationId] }),
       ]);
     } catch {
       // ignored - keep UI in last known state
@@ -171,12 +207,12 @@ async function deliver(
   conversationId: string,
   message: ChatMessage,
   set: (updater: (state: ChatState) => Partial<ChatState>) => void,
-): Promise<void> {
-  if (!message.clientMessageId || !message.content) return;
+): Promise<ChatMessage | null> {
+  if (!message.clientMessageId || !message.content) return null;
 
   // Use the REST API helper so session cookies and CSRF headers are included.
   try {
-    await sendMessageRequest(conversationId, {
+    const stored = await sendMessageRequest(conversationId, {
       clientMessageId: message.clientMessageId,
       type: 'TEXT',
       content: message.content,
@@ -192,6 +228,8 @@ async function deliver(
       queryClient.invalidateQueries({ queryKey: ['messages', conversationId] }),
       queryClient.invalidateQueries({ queryKey: ['conversations'] }),
     ]);
+
+    return stored;
   } catch {
     set((state) => ({
       outbox: replaceInOutbox(state.outbox, conversationId, message.clientMessageId, (current) => ({
@@ -199,5 +237,6 @@ async function deliver(
         status: 'FAILED',
       })),
     }));
+    return null;
   }
 }

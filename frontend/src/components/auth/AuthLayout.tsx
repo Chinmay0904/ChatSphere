@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Database, ShieldCheck, Sparkles, Zap } from 'lucide-react';
 import { Logo } from '@/components/ui/Logo';
 import { Badge } from '@/components/ui/Badge';
+import { APP_PHASE_LABEL } from '@/lib/constants';
 
 const highlights = [
   { icon: Zap, text: 'Retry-safe sends keyed by a client-generated id' },
@@ -35,7 +36,7 @@ export function AuthLayout({ children, mode }: AuthLayoutProps) {
 
         <div className="relative max-w-md">
           <Badge tone="brand" dot>
-            Phase 3 · Direct messaging
+            {APP_PHASE_LABEL}
           </Badge>
           <h1 className="mt-5 text-balance font-display text-4xl font-semibold leading-[1.1] tracking-tight text-white xl:text-[2.75rem]">
             Messaging, <span className="text-gradient">engineered end to end.</span>
@@ -61,12 +62,12 @@ export function AuthLayout({ children, mode }: AuthLayoutProps) {
           <p className="text-[11px] font-medium text-mist-300">Working today</p>
           <ul className="mt-2 space-y-1.5 text-[11px] leading-relaxed text-mist-400">
             <li>Session auth, profiles and registered-user search</li>
-            <li>One direct thread per user pair, reused automatically</li>
-            <li>Persisted history with pagination, unread counts and retry</li>
+            <li>Direct and group threads with attachments, reactions and replies</li>
+            <li>Realtime delivery, receipts, typing, presence and notifications</li>
           </ul>
           <p className="mt-2.5 flex items-center gap-1 text-[10px] text-mist-600">
             <Sparkles className="h-3 w-3" aria-hidden="true" />
-            Realtime, groups and notifications arrive in later phases
+            CI runs lint, tests and builds on every push
           </p>
         </div>
       </aside>

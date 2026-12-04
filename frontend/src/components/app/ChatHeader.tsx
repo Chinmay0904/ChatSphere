@@ -11,10 +11,17 @@ interface ChatHeaderProps {
   conversation: Conversation;
   onBack: () => void;
   onToggleDetails?: () => void;
+  onSearch?: () => void;
   detailsOpen: boolean;
 }
 
-export function ChatHeader({ conversation, onBack, onToggleDetails, detailsOpen }: ChatHeaderProps) {
+export function ChatHeader({
+  conversation,
+  onBack,
+  onToggleDetails,
+  onSearch,
+  detailsOpen,
+}: ChatHeaderProps) {
   const { toast } = useToast();
   const presence = useRealtimeStore((state) =>
     conversation.otherUser ? state.presence[conversation.otherUser.id] : undefined,
@@ -70,7 +77,10 @@ export function ChatHeader({ conversation, onBack, onToggleDetails, detailsOpen 
       </div>
 
       <div className="flex items-center gap-0.5">
-        <IconButton label="Search in conversation (Phase 5)" onClick={() => comingSoon('Message search')}>
+        <IconButton
+          label="Search in conversation"
+          onClick={() => (onSearch ? onSearch() : comingSoon('Message search'))}
+        >
           <Search className="h-[17px] w-[17px]" />
         </IconButton>
         <span className="hidden sm:block">

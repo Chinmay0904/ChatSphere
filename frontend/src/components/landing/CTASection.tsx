@@ -2,7 +2,7 @@ import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { buttonStyles } from '@/components/ui/buttonStyles';
 import { GitHubIcon } from '@/components/ui/GitHubIcon';
-import { GITHUB_REPO_URL } from '@/lib/constants';
+import { APP_PHASE_LABEL, GITHUB_REPO_URL } from '@/lib/constants';
 
 export function CTASection() {
   return (
@@ -21,14 +21,14 @@ export function CTASection() {
 
           <div className="relative">
             <p className="text-xs font-semibold uppercase tracking-[0.22em] text-brand-300/90">
-              Phase 3 · Direct messaging
+              {APP_PHASE_LABEL}
             </p>
             <h2 className="mx-auto mt-4 max-w-2xl text-balance font-display text-3xl font-semibold tracking-tight text-white sm:text-4xl">
               Real accounts. Real conversations. Persisted history.
             </h2>
             <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-mist-400 sm:text-[15px]">
-              Create an account, find someone by name or username, and start a direct thread.
-              Reloading the page keeps the history intact.
+              Create an account, find someone by name or username, and start a direct thread or a
+              group. Messages, attachments and receipts arrive in realtime and survive a reload.
             </p>
 
             <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">

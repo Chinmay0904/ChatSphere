@@ -34,12 +34,29 @@ public class AttachmentController {
     public ResponseEntity<AttachmentResponse> upload(
         @AuthenticationPrincipal com.chatsphere.auth.AuthUserDetails currentUser,
         @RequestParam("file") MultipartFile file,
-        @RequestParam UUID messageId
+        @RequestParam UUID messageId,
+        @RequestParam(value = "durationMs", required = false) Long durationMs
     ) {
         var attachment = attachmentService.store(
-            currentUser.id(), file, messageId
+            currentUser.id(), file, messageId, durationMs
         );
         return ResponseEntity.ok(attachment);
+    }
+
+    @GetMapping("/conversation/{conversationId}")
+    public ResponseEntity<java.util.List<AttachmentResponse>> listForConversation(
+        @AuthenticationPrincipal com.chatsphere.auth.AuthUserDetails currentUser,
+        @PathVariable UUID conversationId
+    ) {
+        return ResponseEntity.ok(attachmentService.listForConversation(currentUser.id(), conversationId));
+    }
+
+    @GetMapping("/message/{messageId}")
+    public ResponseEntity<java.util.List<AttachmentResponse>> listForMessage(
+        @AuthenticationPrincipal com.chatsphere.auth.AuthUserDetails currentUser,
+        @PathVariable UUID messageId
+    ) {
+        return ResponseEntity.ok(attachmentService.listForMessage(currentUser.id(), messageId));
     }
 
     @GetMapping("/download/{storageKey}")

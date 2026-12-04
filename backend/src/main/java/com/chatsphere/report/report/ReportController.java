@@ -26,7 +26,7 @@ import com.chatsphere.user.repository.UserRepository;
 import java.time.Instant;
 
 @RestController
-@RequestMapping("/api/reports")
+@RequestMapping({"/api/v1/reports", "/api/reports"})
 public class ReportController {
 
     private final ReportRepository reportRepository;

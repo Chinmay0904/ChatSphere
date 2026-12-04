@@ -1,12 +1,27 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
 import { AlertCircle, Loader2 } from 'lucide-react';
 import { MessageBubble } from '@/components/app/MessageBubble';
+import { fetchConversationAttachments } from '@/lib/api/attachments';
 import { fetchMessages } from '@/lib/api/conversations';
+import {
+  addReactionRequest,
+  fetchConversationReactions,
+  removeReactionRequest,
+} from '@/lib/api/reactions';
+import { fetchConversationReplies } from '@/lib/api/replies';
+import { queryClient } from '@/lib/queryClient';
 import { formatDayLabel } from '@/lib/utils';
 import { useChatStore } from '@/stores/useChatStore';
 import { useRealtimeStore } from '@/stores/useRealtimeStore';
-import type { ChatMessage, Conversation, MessagePage } from '@/types';
+import type {
+  ChatMessage,
+  Conversation,
+  MessageAttachment,
+  MessagePage,
+  MessageReaction,
+  MessageReply,
+} from '@/types';
 
 interface ChatWindowProps {
   conversation: Conversation;
@@ -34,8 +49,68 @@ export function ChatWindow({ conversation, currentUserId }: ChatWindowProps) {
       lastPage.hasMore && lastPage.nextCursor ? Number(lastPage.nextCursor) : undefined,
   });
 
+  // Reactions, replies and attachments are REST-only, so poll while the thread is open to pick
+  // up other participants' changes without a manual refresh.
+  const reactionsQuery = useQuery({
+    queryKey: ['reactions', conversation.id],
+    queryFn: ({ signal }) => fetchConversationReactions(conversation.id, signal),
+    refetchInterval: 15_000,
+  });
+  const repliesQuery = useQuery({
+    queryKey: ['replies', conversation.id],
+    queryFn: ({ signal }) => fetchConversationReplies(conversation.id, signal),
+    refetchInterval: 15_000,
+  });
+  const attachmentsQuery = useQuery({
+    queryKey: ['attachments', conversation.id],
+    queryFn: ({ signal }) => fetchConversationAttachments(conversation.id, signal),
+    refetchInterval: 30_000,
+  });
+
   const outbox = useChatStore((state) => state.outbox[conversation.id] ?? NO_MESSAGES);
   const retry = useChatStore((state) => state.retry);
+  const setReplyingTo = useChatStore((state) => state.setReplyingTo);
+
+  const reactionsByMessage = useMemo(() => {
+    const map = new Map<string, MessageReaction[]>();
+    for (const reaction of reactionsQuery.data ?? []) {
+      const list = map.get(reaction.messageId) ?? [];
+      list.push(reaction);
+      map.set(reaction.messageId, list);
+    }
+    return map;
+  }, [reactionsQuery.data]);
+
+  const replyByMessage = useMemo(() => {
+    const map = new Map<string, MessageReply>();
+    for (const reply of repliesQuery.data ?? []) map.set(reply.messageId, reply);
+    return map;
+  }, [repliesQuery.data]);
+
+  const attachmentsByMessage = useMemo(() => {
+    const map = new Map<string, MessageAttachment[]>();
+    for (const attachment of attachmentsQuery.data ?? []) {
+      const list = map.get(attachment.messageId) ?? [];
+      list.push(attachment);
+      map.set(attachment.messageId, list);
+    }
+    return map;
+  }, [attachmentsQuery.data]);
+
+  const reactMutation = useMutation({
+    mutationFn: async ({ message, emoji }: { message: ChatMessage; emoji: string }) => {
+      const mine = (reactionsQuery.data ?? []).some(
+        (reaction) =>
+          reaction.messageId === message.id &&
+          reaction.emoji === emoji &&
+          reaction.userId === currentUserId,
+      );
+
+      if (mine) await removeReactionRequest(message.id, emoji);
+      else await addReactionRequest(message.id, emoji);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['reactions', conversation.id] }),
+  });
   const sendDelivered = useRealtimeStore((state) => state.sendDelivered);
   const sendRead = useRealtimeStore((state) => state.sendRead);
 
@@ -203,7 +278,18 @@ export function ChatWindow({ conversation, currentUserId }: ChatWindowProps) {
                   isMine={message.sender?.id === currentUserId}
                   isGroup={conversation.type === 'GROUP'}
                   compact={compact}
+                  reactions={reactionsByMessage.get(message.id)}
+                  reply={replyByMessage.get(message.id)}
+                  attachments={attachmentsByMessage.get(message.id)}
+                  currentUserId={currentUserId}
                   onRetry={(failedMessage) => void retry(conversation.id, failedMessage)}
+                  onReply={setReplyingTo}
+                  onReact={(target, emoji) => reactMutation.mutate({ message: target, emoji })}
+                  onJumpToMessage={(messageId) => {
+                    document
+                      .getElementById(`message-${messageId}`)
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  }}
                 />
               );
             })}

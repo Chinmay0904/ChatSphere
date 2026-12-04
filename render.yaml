@@ -1,0 +1,93 @@
+# Render Blueprint for the ChatSphere public demo.
+# Creates: Spring Boot API (Docker), React frontend served by Nginx (Docker),
+# Render Postgres and Render Key Value (Redis-compatible presence store).
+# Kafka is intentionally omitted: listeners start disabled and the outbox dispatcher is off.
+
+services:
+  - type: web
+    name: chatsphere-api
+    runtime: docker
+    plan: free
+    region: oregon
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: DATABASE_URL
+        fromDatabase:
+          name: chatsphere-db
+          property: connectionString
+      - key: POSTGRES_USER
+        fromDatabase:
+          name: chatsphere-db
+          property: user
+      - key: POSTGRES_PASSWORD
+        fromDatabase:
+          name: chatsphere-db
+          property: password
+      - key: SPRING_DATA_REDIS_HOST
+        fromService:
+          type: keyvalue
+          name: chatsphere-cache
+          property: host
+      - key: SPRING_DATA_REDIS_PORT
+        fromService:
+          type: keyvalue
+          name: chatsphere-cache
+          property: port
+      - key: CHATSPHERE_PRESENCE_BACKEND
+        value: redis
+      - key: KAFKA_LISTENER_AUTO_STARTUP
+        value: "false"
+      - key: OUTBOX_DISPATCH_ENABLED
+        value: "false"
+      - key: SESSION_TIMEOUT
+        value: 30m
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      - key: APP_CORS_ALLOWED_ORIGINS
+        fromService:
+          type: web
+          name: chatsphere-demo
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: JAVA_TOOL_OPTIONS
+        value: "-XX:MaxRAMPercentage=70 -XX:+UseSerialGC -Xss768k"
+
+  - type: web
+    name: chatsphere-demo
+    runtime: docker
+    plan: free
+    region: oregon
+    rootDir: frontend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /
+    envVars:
+      # Same-origin proxy: the browser only ever talks to this service, so session
+      # cookies and WebSockets stay first-party.
+      - key: BACKEND_HOSTPORT
+        fromService:
+          type: web
+          name: chatsphere-api
+          property: hostport
+      - key: VITE_API_BASE_URL
+        value: /api/v1
+      - key: VITE_WS_URL
+        value: /ws
+
+  - type: keyvalue
+    name: chatsphere-cache
+    plan: free
+    region: oregon
+    ipAllowList: []
+    maxmemoryPolicy: allkeys-lru
+
+databases:
+  - name: chatsphere-db
+    plan: free
+    region: oregon
+    postgresMajorVersion: "16"
+    ipAllowList: []

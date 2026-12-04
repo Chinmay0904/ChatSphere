@@ -23,4 +23,7 @@ public interface ReplyReferenceRepository extends JpaRepository<ReplyReference, 
 
     @Query("SELECT r FROM ReplyReference r WHERE r.originalMessage.id = :originalMessageId")
     List<ReplyReference> findByOriginalMessageId(@Param("originalMessageId") UUID originalMessageId);
+
+    @Query("SELECT r FROM ReplyReference r WHERE r.message.conversation.id = :conversationId ORDER BY r.createdAt ASC")
+    List<ReplyReference> findByConversationId(@Param("conversationId") UUID conversationId);
 }

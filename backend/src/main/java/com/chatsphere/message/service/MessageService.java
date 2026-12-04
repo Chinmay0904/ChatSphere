@@ -1,5 +1,6 @@
 package com.chatsphere.message.service;
 
+import com.chatsphere.block.repository.BlockRepository;
 import com.chatsphere.common.dto.PageResponse;
 import com.chatsphere.conversation.entity.Conversation;
 import com.chatsphere.conversation.repository.ConversationParticipantRepository;
@@ -48,6 +49,7 @@ public class MessageService {
     private final ConversationService conversationService;
     private final UserRepository userRepository;
     private final MessageReceiptRepository receiptRepository;
+    private final BlockRepository blockRepository;
     private final com.chatsphere.event.KafkaEventProducer eventProducer;
 
     public MessageService(MessageRepository messageRepository,
@@ -56,6 +58,7 @@ public class MessageService {
                           ConversationService conversationService,
                           UserRepository userRepository,
                           MessageReceiptRepository receiptRepository,
+                          BlockRepository blockRepository,
                           com.chatsphere.event.KafkaEventProducer eventProducer) {
         this.messageRepository = messageRepository;
         this.conversationRepository = conversationRepository;
@@ -63,6 +66,7 @@ public class MessageService {
         this.conversationService = conversationService;
         this.userRepository = userRepository;
         this.receiptRepository = receiptRepository;
+        this.blockRepository = blockRepository;
         this.eventProducer = eventProducer;
     }
 
@@ -79,6 +83,20 @@ public class MessageService {
         Conversation conversation = conversationRepository.findByIdForUpdate(conversationId)
                 .orElseThrow(() -> new NotFoundException("Conversation not found."));
         conversationService.requireParticipant(conversationId, senderId);
+
+        // Blocking is symmetric for direct threads: neither side can send until it is lifted.
+        if (conversation.getType() == Conversation.ConversationType.DIRECT) {
+            UUID otherId = participantRepository.findUserIdsByConversationId(conversationId).stream()
+                    .filter(id -> !id.equals(senderId))
+                    .findFirst()
+                    .orElse(null);
+            if (otherId != null
+                    && (blockRepository.existsByBlockerIdAndBlockedUserId(otherId, senderId)
+                        || blockRepository.existsByBlockerIdAndBlockedUserId(senderId, otherId))) {
+                throw new BusinessRuleException(
+                        "This conversation is blocked. Unblock the contact to send messages.");
+            }
+        }
 
         Optional<Message> existing = messageRepository
                 .findBySenderIdAndClientMessageId(senderId, request.clientMessageId());
@@ -269,14 +287,17 @@ public class MessageService {
 
     public boolean userHasAccessToMessage(UUID userId, UUID messageId) {
         return messageRepository.findById(messageId).map(message -> {
-            try {
-                UUID conversationId = message.getConversation() != null ? message.getConversation().getId() : null;
-                if (conversationId == null) return false;
-                return participantRepository.existsByUserIdAndConversationId(userId, conversationId)
-                        || message.getSender() != null && message.getSender().getId().equals(userId);
-            } catch (Exception e) {
+            UUID conversationId = message.getConversation() != null
+                    ? message.getConversation().getId() : null;
+            if (conversationId == null) {
                 return false;
             }
+            // Sender check first: it needs no extra query and covers a just-sent message even
+            // before the participant row is visible to this transaction.
+            if (message.getSender() != null && message.getSender().getId().equals(userId)) {
+                return true;
+            }
+            return participantRepository.existsByConversationIdAndUserId(conversationId, userId);
         }).orElse(false);
     }
 

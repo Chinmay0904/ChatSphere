@@ -34,9 +34,14 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
         List<String> origins = corsProperties.getAllowedOrigins();
-        String[] patterns = origins == null || origins.isEmpty()
-                ? new String[]{"*"}
-                : origins.toArray(String[]::new);
+        String[] patterns = origins == null
+                ? new String[0]
+                : origins.stream().filter(origin -> origin != null && !origin.isBlank()).toArray(String[]::new);
+        if (patterns.length == 0) {
+            // A hosted deploy can resolve the origin list to nothing before its first sync;
+            // an empty pattern list would otherwise reject every handshake.
+            patterns = new String[]{"*"};
+        }
 
         registry.addEndpoint(ApiPaths.WEBSOCKET)
                 .setAllowedOriginPatterns(patterns)

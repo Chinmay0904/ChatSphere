@@ -18,7 +18,7 @@ import com.chatsphere.session.entity.UserSession;
 import com.chatsphere.session.repository.UserSessionRepository;
 
 @RestController
-@RequestMapping("/api/sessions")
+@RequestMapping({"/api/v1/sessions", "/api/sessions"})
 public class SessionController {
 
     private final UserSessionRepository sessionRepository;

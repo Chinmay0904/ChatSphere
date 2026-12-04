@@ -23,7 +23,7 @@ public record AttachmentResponse(
             a.getOriginalFilename(),
             a.getMimeType(),
             a.getSizeBytes(),
-            "",
+            "/api/v1/attachments/download/" + a.getStorageKey(),
             a.getDurationMs(),
             a.getCreatedAt(),
             a.getCreatedBy()

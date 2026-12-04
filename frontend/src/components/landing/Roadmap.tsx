@@ -9,11 +9,26 @@ const phases = [
     status: 'complete',
   },
   { id: '02', title: 'Identity', detail: 'Sessions, registration, login, profiles, search', status: 'complete' },
-  { id: '03', title: 'Direct messaging', detail: 'Conversations, persisted history, unread counts', status: 'current' },
-  { id: '04', title: 'Real-time', detail: 'STOMP delivery, presence, typing, reconnects', status: 'next' },
-  { id: '05', title: 'Scale-out', detail: 'Groups, receipts, notifications, Kafka', status: 'planned' },
-  { id: '06', title: 'Launch', detail: 'CI/CD, public demo, portfolio documentation', status: 'planned' },
-];
+  {
+    id: '03',
+    title: 'Direct messaging',
+    detail: 'Conversations, persisted history, unread counts, attachments, edits, search',
+    status: 'complete',
+  },
+  { id: '04', title: 'Real-time', detail: 'STOMP delivery, presence, typing, reconnects', status: 'complete' },
+  {
+    id: '05',
+    title: 'Scale-out',
+    detail: 'Groups, receipts, notifications, blocks, Kafka outbox',
+    status: 'complete',
+  },
+  {
+    id: '06',
+    title: 'Launch',
+    detail: 'CI/CD and docs shipped; public demo and deployment next',
+    status: 'current',
+  },
+] as const;
 
 export function Roadmap() {
   return (
@@ -49,9 +64,9 @@ export function Roadmap() {
                     className={cn(
                       'h-1.5 w-1.5 rounded-full',
                       phase.status === 'current'
-                        ? 'bg-online-400'
-                        : phase.status === 'next'
-                          ? 'bg-warning-400/70'
+                        ? 'bg-warning-400'
+                        : phase.status === 'complete'
+                          ? 'bg-online-400'
                           : 'bg-ink-600',
                     )}
                     aria-hidden="true"
@@ -62,6 +77,10 @@ export function Roadmap() {
                 {phase.status === 'current' ? (
                   <span className="mt-3 inline-flex w-fit rounded-full border border-online-400/25 bg-online-400/10 px-2 py-0.5 text-[10px] font-medium text-online-400">
                     In progress
+                  </span>
+                ) : phase.status === 'complete' ? (
+                  <span className="mt-3 inline-flex w-fit rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-mist-300">
+                    Complete
                   </span>
                 ) : null}
               </div>

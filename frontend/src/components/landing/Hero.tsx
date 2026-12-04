@@ -22,7 +22,7 @@ export function Hero() {
           <div className="animate-fade-in">
             <Badge tone="brand" className="gap-2 px-3 py-1" dot>
               <Sparkles className="h-3 w-3" aria-hidden="true" />
-              Phase 3 direct messaging is live
+Realtime, groups and attachments are live
             </Badge>
           </div>
 

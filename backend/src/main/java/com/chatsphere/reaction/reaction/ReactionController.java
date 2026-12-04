@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.chatsphere.common.ApiPaths;
+import com.chatsphere.conversation.service.ConversationService;
 import com.chatsphere.message.service.MessageService;
 import com.chatsphere.reaction.dto.ReactionResponse;
 import com.chatsphere.reaction.entity.Reaction;
@@ -25,10 +26,13 @@ public class ReactionController {
 
     private final ReactionRepository reactionRepository;
     private final MessageService messageService;
+    private final ConversationService conversationService;
 
-    public ReactionController(ReactionRepository reactionRepository, MessageService messageService) {
+    public ReactionController(ReactionRepository reactionRepository, MessageService messageService,
+                              ConversationService conversationService) {
         this.reactionRepository = reactionRepository;
         this.messageService = messageService;
+        this.conversationService = conversationService;
     }
 
     @PostMapping
@@ -84,6 +88,17 @@ public class ReactionController {
                 new IllegalArgumentException("Reaction not found"));
         reactionRepository.delete(reaction);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/conversation/{conversationId}")
+    public ResponseEntity<List<ReactionResponse>> getReactionsForConversation(
+        @AuthenticationPrincipal com.chatsphere.auth.AuthUserDetails currentUser,
+        @PathVariable UUID conversationId
+    ) {
+        conversationService.requireParticipant(conversationId, currentUser.id());
+        return ResponseEntity.ok(reactionRepository.findByConversationId(conversationId).stream()
+            .map(ReactionResponse::from)
+            .toList());
     }
 
     @GetMapping("/message/{messageId}")

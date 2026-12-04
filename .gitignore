@@ -38,4 +38,6 @@ desktop.ini
 logs/
 *.h2.db
 uploads/
+# Attachment storage written by the API at runtime (app.attachment.storage-path).
+backend/attachments/
 docs/screenshots/*.tmp.png

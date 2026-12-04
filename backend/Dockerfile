@@ -13,6 +13,8 @@ FROM eclipse-temurin:17-jre-alpine
 RUN addgroup -S app && adduser -S -G app app
 WORKDIR /app
 COPY --from=build --chown=app:app /workspace/target/*.jar /app/app.jar
+# Attachments are written under ./attachments; the runtime user must own the directory.
+RUN mkdir -p /app/attachments && chown -R app:app /app
 USER app
 
 EXPOSE 8080

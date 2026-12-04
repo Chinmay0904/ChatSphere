@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { GitHubIcon } from '@/components/ui/GitHubIcon';
 import { Logo } from '@/components/ui/Logo';
-import { GITHUB_REPO_URL } from '@/lib/constants';
+import { APP_PHASE_LABEL, GITHUB_REPO_URL } from '@/lib/constants';
 
 const productLinks = [
   { label: 'Features', href: '#features' },
@@ -25,7 +25,7 @@ export function Footer() {
             </p>
             <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-white/[0.07] bg-white/[0.03] px-3 py-1.5 text-[11px] text-mist-400">
               <span className="h-1.5 w-1.5 rounded-full bg-online-400" aria-hidden="true" />
-              Phase 3 · Direct messaging
+              {APP_PHASE_LABEL}
             </div>
           </div>
 
@@ -74,7 +74,7 @@ export function Footer() {
                   target="_blank"
                   rel="noreferrer noopener"
                   className="inline-flex items-center gap-2 text-sm text-mist-500 transition-colors hover:text-mist-100"
-                  title="GitHub repository (placeholder)"
+                  title="GitHub repository"
                 >
                   <GitHubIcon className="h-4 w-4" />
                   GitHub repository
@@ -90,8 +90,8 @@ export function Footer() {
         <div className="mt-12 flex flex-col items-start justify-between gap-3 border-t border-white/[0.06] pt-6 text-xs text-mist-500 sm:flex-row sm:items-center">
           <p>© 2026 ChatSphere. Built as a portfolio project.</p>
           <p>
-            Preview build — real accounts and direct messaging. Realtime, groups and notifications
-            ship in later phases.
+            Everything from direct threads to groups, receipts and notifications runs against the
+            real API. CI verifies both apps on every push.
           </p>
         </div>
       </div>

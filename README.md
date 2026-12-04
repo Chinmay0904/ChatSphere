@@ -1,14 +1,13 @@
 # ChatSphere
 
-ChatSphere is a portfolio-grade, real-time messaging application being built in phases. This
-repository currently contains **Phases 1–5**: the foundation, session authentication and
-profiles, direct conversations, realtime delivery (STOMP), and group conversations with
-membership history and admin controls.
+ChatSphere is a portfolio-grade, real-time messaging application built in phases. The repository
+now contains **Phases 1–9**: the foundation, session authentication and profiles, direct
+conversations, realtime delivery (STOMP), group conversations with membership history and admin
+controls, notifications through a transactional outbox and Kafka, and the advanced messaging
+features — attachments, edits, soft deletes, in-conversation search, reactions, replies, blocking
+and reporting.
 
-Attachments, edits/deletes, search, notifications and distributed presence are **not**
-implemented yet; their contracts and module boundaries are documented for later phases.
-
-## What is included in Phases 1–5
+## What is included
 
 - **Frontend** (`frontend/`): React 19 + TypeScript + Vite + Tailwind 4
   - Landing page, real login/register, authenticated messaging workspace, settings, 404 page
@@ -18,6 +17,10 @@ implemented yet; their contracts and module boundaries are documented for later 
   - STOMP realtime messages, typing indicators, presence and per-message delivery/read status
   - Group creation with user search and multi-select, group info/edit panel, admin/member roles,
     member add/remove/promote, leave group, and per-recipient group receipts
+  - File, image and voice-note attachments with authorized downloads, inline image previews and
+    audio playback
+  - Message actions: reactions, threaded quotes, edit, soft delete and reporting
+  - In-conversation search, blocking/unblocking from the details panel, and notification centre
   - Responsive WhatsApp-inspired workspace with dark navy/charcoal styling
   - Real API health status in the dashboard sidebar
 - **Backend** (`backend/`): Spring Boot 3.5.16 / Java 17 modular monolith
@@ -25,18 +28,23 @@ implemented yet; their contracts and module boundaries are documented for later 
   - Session-cookie auth (BCrypt, CSRF, HttpOnly cookie) and self-scoped profiles
   - Direct and group conversations, message persistence, sequence-based cursor pagination,
     unread counts, membership periods and last-admin protection
+  - Attachments with participant-scoped downloads, message edit/delete history, message search,
+    reactions, reply references, blocks and reports
   - Authenticated STOMP `/ws`, private per-user fan-out, typing, presence, receipts and
     post-commit group membership events
+  - Transactional outbox dispatched to Kafka for notification fan-out; presence is stored in
+    Redis so it survives a backend restart
   - RFC 7807 error handling, request IDs, CORS and security baseline
   - JPA entities validated against the Flyway schema with `ddl-auto=validate`
 - **Infrastructure**: PostgreSQL 16, Redis 7 and Kafka 3.9 via Docker Compose
-  - Flyway migrations `V1`–`V5` (core schema, account status, message sequence, receipts,
-    group membership history)
-- **Infrastructure**: PostgreSQL 16, Redis 7 and Kafka 3.9 via Docker Compose
+  - Flyway migrations `V1`–`V9` (core schema, account status, message sequence, receipts, group
+    membership history, transactional outbox, edit/delete and pin/mute columns, then attachments,
+    reactions, reply references, blocks, reports and durable session rows)
   - Dockerfiles, Nginx proxy template, CI workflow and operational runbook
 
 See [`docs/PRD.md`](docs/PRD.md) for the phase plan and [`docs/architecture.md`](docs/architecture.md)
-for module boundaries and design decisions.
+for module boundaries and design decisions. The HTTP contract lives in
+[`docs/api-documentation.md`](docs/api-documentation.md).
 
 ## Screenshots
 
@@ -76,7 +84,7 @@ takes precedence. A native PostgreSQL already using port `5432` is a common reas
 From the repository root:
 
 ```powershell
-docker compose up -d postgres
+docker compose up -d postgres redis kafka
 ```
 
 Then start the backend from `backend/`, exporting the same credentials from `.env`:
@@ -90,8 +98,8 @@ $env:POSTGRES_PASSWORD = 'chatsphere_local_dev'
 .\mvnw.cmd spring-boot:run
 ```
 
-Flyway applies V1 on boot; Hibernate validates every mapped entity against it. The API is then
-available at <http://localhost:8080/api/v1/health>.
+Flyway applies `V1`–`V9` on boot; Hibernate validates every mapped entity against it. The API is
+then available at <http://localhost:8080/api/v1/health>.
 
 In a second terminal, start the frontend from `frontend/`:
 
@@ -126,6 +134,13 @@ service on the Compose network. Use `docker compose ps` to check health and
 `docker compose down` to stop containers without deleting data. See
 [`docs/runbook.md`](docs/runbook.md) for safe resets and troubleshooting.
 
+## Deploying the public demo
+
+The repository ships a Render Blueprint (`render.yaml`) that provisions the API, the Nginx-served
+frontend, Render Postgres and Render Key Value on one private network. One click applies it; no
+secrets are typed by hand. See [`docs/deployment.md`](docs/deployment.md) for the exact steps and
+the free-tier limits (cold starts, 30-day free Postgres, ephemeral uploads).
+
 ## Verification
 
 ### Backend
@@ -136,7 +151,7 @@ cd backend
 .\mvnw.cmd -B verify                  # adds Testcontainers IT when Docker is available
 ```
 
-A successful boot against PostgreSQL logs `Successfully applied 5 migrations ... now at version v5`
+A successful boot against PostgreSQL logs `Successfully applied 9 migrations ... now at version v9`
 and `Initialized JPA EntityManagerFactory`. Check the migrations directly:
 
 ```powershell
@@ -166,7 +181,7 @@ docker-compose.yml  Infrastructure by default; full app stack under the `full` p
 
 The contracts are [`docs/database-schema.md`](docs/database-schema.md) and
 [`docs/api-documentation.md`](docs/api-documentation.md). Do not edit an applied migration; add a
-new `V6__...` file instead.
+new `V10__...` file instead.
 
 ## Phase status and limitations
 
@@ -177,7 +192,11 @@ new `V6__...` file instead.
 - STOMP over `/ws` delivers messages, receipts, typing and group membership events to private
   user queues. Removed members lose future delivery immediately; history reads are capped at
   their membership period's departure sequence.
-- Presence is a single-instance in-memory adapter behind `PresenceService`. Attachments, message
-  editing/deletion, search, notifications and rate limiting are not built.
-- Sessions and presence state are in-memory on the server. Horizontal scaling needs sticky
-  sessions or a shared session/presence store; that is a known follow-up, not current behavior.
+- Attachments, message editing/deletion, search, reactions, replies, blocks and reports are
+  persisted in PostgreSQL and enforced server-side; downloads require conversation membership.
+- Notification fan-out goes through a transactional outbox drained by a scheduled dispatcher and
+  consumed from Kafka. Delivery is at-least-once; the consumer is idempotent per event id.
+- Presence is shared through Redis. Session state is in-memory on the backend, so horizontal
+  scaling needs sticky sessions or a shared session store; there is no request rate limiting.
+- A public demo deployment is configured through `render.yaml`; see
+  [`docs/deployment.md`](docs/deployment.md).

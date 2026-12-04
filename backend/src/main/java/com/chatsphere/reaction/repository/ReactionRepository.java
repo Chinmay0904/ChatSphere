@@ -19,6 +19,9 @@ public interface ReactionRepository extends JpaRepository<Reaction, UUID> {
     @Query("SELECT r FROM Reaction r WHERE r.message.id = :messageId ORDER BY r.createdAt ASC")
     List<Reaction> findByMessageId(@Param("messageId") UUID messageId);
 
+    @Query("SELECT r FROM Reaction r WHERE r.message.conversation.id = :conversationId ORDER BY r.createdAt ASC")
+    List<Reaction> findByConversationId(@Param("conversationId") UUID conversationId);
+
     @Query("SELECT COUNT(r) FROM Reaction r WHERE r.message.id = :messageId")
     long countByMessageId(@Param("messageId") UUID messageId);
 

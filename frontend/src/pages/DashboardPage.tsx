@@ -5,6 +5,7 @@ import { AppSidebar } from '@/components/app/AppSidebar';
 import { ChatHeader } from '@/components/app/ChatHeader';
 import { ChatWindow } from '@/components/app/ChatWindow';
 import { ConnectionBanner } from '@/components/app/ConnectionBanner';
+import { ConversationSearchPanel } from '@/components/app/ConversationSearchPanel';
 import { ConversationList } from '@/components/app/ConversationList';
 import { EmptyChatState } from '@/components/app/EmptyChatState';
 import { MessageComposer } from '@/components/app/MessageComposer';
@@ -31,6 +32,7 @@ export function DashboardPage() {
   const setDetailsOpen = useUiStore((state) => state.setDetailsOpen);
 
   const [newChatOpen, setNewChatOpen] = useState(false);
+  const [searchOpenFor, setSearchOpenFor] = useState<string | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
 
   const conversationsQuery = useQuery({
@@ -52,6 +54,7 @@ export function DashboardPage() {
   useEffect(() => {
     if (activeConversationId) markRead(activeConversationId);
   }, [activeConversationId, markRead]);
+
 
   // Group creation lands here with a conversation id so the new thread opens immediately.
   useEffect(() => {
@@ -119,9 +122,20 @@ export function DashboardPage() {
               conversation={activeConversation}
               onBack={clearActiveConversation}
               onToggleDetails={isLargeDesktop ? undefined : toggleDetails}
+              onSearch={() =>
+                setSearchOpenFor((current) =>
+                  current === activeConversation.id ? null : activeConversation.id,
+                )
+              }
               detailsOpen={detailsOpen}
             />
             <ConnectionBanner />
+            {searchOpenFor === activeConversation.id ? (
+              <ConversationSearchPanel
+                conversationId={activeConversation.id}
+                onClose={() => setSearchOpenFor(null)}
+              />
+            ) : null}
             <ChatWindow
               key={activeConversation.id}
               conversation={activeConversation}
@@ -131,7 +145,10 @@ export function DashboardPage() {
               conversationId={activeConversation.id}
               isGroup={activeConversation.type === 'GROUP'}
             />
-            <MessageComposer conversation={activeConversation} />
+            <MessageComposer
+              conversation={activeConversation}
+              lastMessage={activeConversation.lastMessage}
+            />
           </>
         ) : (
           <EmptyChatState

@@ -55,7 +55,8 @@ export function editMessageRequest(
   content: string,
 ): Promise<ChatMessage> {
   return api.patch<ChatMessage>(
-    `/conversations/${encodeURIComponent(conversationId)}/messages?messageId=${encodeURIComponent(messageId)}&content=${encodeURIComponent(content)}`,
+    `/conversations/${encodeURIComponent(conversationId)}/messages?messageId=${encodeURIComponent(messageId)}`,
+    { content },
   );
 }
 

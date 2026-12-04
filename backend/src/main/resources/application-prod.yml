@@ -1,17 +1,20 @@
 # Production profile. Every secret/infrastructure coordinate is mandatory:
-# no fallback values are defined here, so boot fails fast if one is missing.
+# no host fallbacks are defined here, so boot fails fast if one is missing.
+# DATABASE_URL (the PaaS convention) is translated into SPRING_DATASOURCE_URL on boot;
+# an explicit SPRING_DATASOURCE_URL always takes precedence.
 spring:
   datasource:
-    url: ${SPRING_DATASOURCE_URL}
+    url: ${SPRING_DATASOURCE_URL:}
     username: ${POSTGRES_USER}
     password: ${POSTGRES_PASSWORD}
   data:
     redis:
       host: ${SPRING_DATA_REDIS_HOST}
       port: ${SPRING_DATA_REDIS_PORT:6379}
-      password: ${SPRING_DATA_REDIS_PASSWORD}
+      # Passwordless Key Value instances on a private network are allowed.
+      password: ${SPRING_DATA_REDIS_PASSWORD:}
   kafka:
-    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS}
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
 
 server:
   forward-headers-strategy: framework

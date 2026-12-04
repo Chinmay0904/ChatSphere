@@ -21,7 +21,7 @@ import com.chatsphere.user.entity.User;
 import com.chatsphere.user.repository.UserRepository;
 
 @RestController
-@RequestMapping("/api/blocks")
+@RequestMapping({"/api/v1/blocks", "/api/blocks"})
 public class BlockController {
 
     private final BlockRepository blockRepository;

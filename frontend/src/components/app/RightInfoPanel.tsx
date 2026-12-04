@@ -1,5 +1,7 @@
+import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   BellOff,
+  Loader2,
   LogOut,
   Search,
   ShieldCheck,
@@ -11,6 +13,12 @@ import { Badge } from '@/components/ui/Badge';
 import { IconButton } from '@/components/ui/IconButton';
 import { ProfileAvatar } from '@/components/ui/ProfileAvatar';
 import { useToast } from '@/components/ui/toastStore';
+import {
+  blockUserRequest,
+  fetchBlockedUsers,
+  unblockUserRequest,
+} from '@/lib/api/moderation';
+import { queryClient } from '@/lib/queryClient';
 import { useAuthStore } from '@/stores/useAuthStore';
 import type { Conversation } from '@/types';
 
@@ -22,6 +30,37 @@ interface RightInfoPanelProps {
 export function RightInfoPanel({ conversation, onClose }: RightInfoPanelProps) {
   const { toast } = useToast();
   const currentUserId = useAuthStore((state) => state.user?.id);
+  const otherUserId = conversation.otherUser?.id;
+
+  const blockedQuery = useQuery({
+    queryKey: ['blocked-users'],
+    queryFn: ({ signal }) => fetchBlockedUsers(signal),
+    enabled: conversation.type === 'DIRECT',
+  });
+
+  const isBlocked = !!otherUserId && (blockedQuery.data ?? []).includes(otherUserId);
+
+  const blockMutation = useMutation({
+    mutationFn: async () => {
+      if (!otherUserId) return;
+      if (isBlocked) await unblockUserRequest(otherUserId);
+      else await blockUserRequest(otherUserId);
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['blocked-users'] });
+      toast({
+        title: isBlocked
+          ? `${conversation.title} is unblocked`
+          : `${conversation.title} is blocked`,
+        description: isBlocked
+          ? 'You can send and receive messages again.'
+          : 'Neither of you can send new messages in this thread.',
+        tone: 'success',
+      });
+    },
+    onError: () =>
+      toast({ title: 'Could not update block status', tone: 'error' }),
+  });
 
   const soon = (title: string, description: string) => toast({ title, description, tone: 'info' });
 
@@ -149,19 +188,27 @@ export function RightInfoPanel({ conversation, onClose }: RightInfoPanelProps) {
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() =>
-              soon(
-                'Blocking arrives in Phase 4',
-                'Moderation actions require the notification and presence layer.',
-              )
-            }
-            className="mt-2 flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-[11.5px] font-medium text-danger-400 transition-colors hover:bg-danger-400/10"
-          >
-            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-            Block contact
-          </button>
+          {otherUserId ? (
+            <button
+              type="button"
+              onClick={() => blockMutation.mutate()}
+              disabled={blockMutation.isPending}
+              className="mt-2 flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-[11.5px] font-medium text-danger-400 transition-colors hover:bg-danger-400/10 disabled:opacity-60"
+            >
+              {blockMutation.isPending ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              {isBlocked ? 'Unblock contact' : 'Block contact'}
+            </button>
+          ) : null}
+          {isBlocked ? (
+            <p className="mt-1 px-3 text-[10.5px] text-mist-500">
+              You blocked this contact. New messages are blocked in both directions until you
+              unblock them.
+            </p>
+          ) : null}
         </section>
       </div>
     </aside>

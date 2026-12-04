@@ -4,6 +4,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -14,6 +15,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.chatsphere.attachment.dto.AttachmentResponse;
 import com.chatsphere.attachment.entity.Attachment;
 import com.chatsphere.attachment.repository.AttachmentRepository;
+import com.chatsphere.conversation.service.ConversationService;
 import com.chatsphere.message.entity.Message;
 import com.chatsphere.message.repository.MessageRepository;
 import com.chatsphere.message.service.MessageService;
@@ -24,17 +26,20 @@ public class AttachmentService {
     private final AttachmentRepository attachmentRepository;
     private final MessageRepository messageRepository;
     private final MessageService messageService;
+    private final ConversationService conversationService;
     private final Path storageRoot;
 
     public AttachmentService(
         AttachmentRepository attachmentRepository,
         MessageRepository messageRepository,
         MessageService messageService,
+        ConversationService conversationService,
         @Value("${app.attachment.storage-path:./attachments}") Path storagePath
     ) {
         this.attachmentRepository = attachmentRepository;
         this.messageRepository = messageRepository;
         this.messageService = messageService;
+        this.conversationService = conversationService;
         this.storageRoot = storagePath.toAbsolutePath().normalize();
         try {
             Files.createDirectories(this.storageRoot);
@@ -44,6 +49,10 @@ public class AttachmentService {
     }
 
     public AttachmentResponse store(UUID userId, MultipartFile file, UUID messageId) {
+        return store(userId, file, messageId, null);
+    }
+
+    public AttachmentResponse store(UUID userId, MultipartFile file, UUID messageId, Long durationMs) {
         if (file.isEmpty()) {
             throw new IllegalArgumentException("Empty file");
         }
@@ -84,6 +93,7 @@ public class AttachmentService {
         attachment.setSizeBytes(file.getSize());
         attachment.setStorageKey(storageKey);
         attachment.setCreatedBy(userId);
+        attachment.setDurationMs(durationMs);
         attachment.setCreatedAt(Instant.now());
 
         Attachment saved = attachmentRepository.save(attachment);
@@ -100,17 +110,8 @@ public class AttachmentService {
 
         Message message = attachment.getMessage();
 
-        // Authorization: user must be the message sender (attachment owner) or a participant
-        boolean hasAccess = messageService.userHasAccessToMessage(userId, message.getId());
-        if (!hasAccess) {
-            throw new SecurityException("Not authorized to view this attachment");
-        }
-        
-        // Also allow the attachment creator to access their own attachments
-        if (!attachment.getCreatedBy().equals(userId)) {
-            throw new SecurityException("Not authorized to view this attachment");
-        }
-        if (!hasAccess) {
+        // Any participant of the conversation can read an attachment that was shared with them.
+        if (!messageService.userHasAccessToMessage(userId, message.getId())) {
             throw new SecurityException("Not authorized to view this attachment");
         }
 
@@ -124,6 +125,23 @@ public class AttachmentService {
 
     public Optional<Attachment> findAttachment(String storageKey) {
         return attachmentRepository.findByStorageKey(storageKey);
+    }
+
+    /** Every attachment shared in a conversation, used to hydrate the message list. */
+    public List<AttachmentResponse> listForConversation(UUID userId, UUID conversationId) {
+        conversationService.requireParticipant(conversationId, userId);
+        return attachmentRepository.findByConversationId(conversationId).stream()
+            .map(AttachmentResponse::from)
+            .toList();
+    }
+
+    public List<AttachmentResponse> listForMessage(UUID userId, UUID messageId) {
+        if (!messageService.userHasAccessToMessage(userId, messageId)) {
+            throw new SecurityException("Not authorized to view these attachments");
+        }
+        return attachmentRepository.findByMessageId(messageId).stream()
+            .map(AttachmentResponse::from)
+            .toList();
     }
 
     public void delete(UUID userId, UUID attachmentId) {

@@ -61,7 +61,7 @@ describe('Application pages render', () => {
   it('renders the landing hero and product preview', () => {
     renderPage(<LandingPage />);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Conversations that move');
-    expect(screen.getByText('Phase 3 direct messaging is live')).toBeInTheDocument();
+    expect(screen.getByText('Realtime, groups and attachments are live')).toBeInTheDocument();
     const appLinks = screen.getAllByRole('link', { name: /Open the app/ });
     expect(appLinks.length).toBeGreaterThan(0);
     expect(appLinks.every((link) => link.getAttribute('href') === '/app')).toBe(true);

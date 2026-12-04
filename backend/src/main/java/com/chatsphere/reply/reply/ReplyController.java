@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.chatsphere.common.ApiPaths;
+import com.chatsphere.conversation.service.ConversationService;
 import com.chatsphere.message.service.MessageService;
 import com.chatsphere.reply.dto.ReplyRequest;
 import com.chatsphere.reply.dto.ReplyResponse;
@@ -25,10 +26,13 @@ public class ReplyController {
 
     private final ReplyReferenceRepository replyRepository;
     private final MessageService messageService;
+    private final ConversationService conversationService;
 
-    public ReplyController(ReplyReferenceRepository replyRepository, MessageService messageService) {
+    public ReplyController(ReplyReferenceRepository replyRepository, MessageService messageService,
+                           ConversationService conversationService) {
         this.replyRepository = replyRepository;
         this.messageService = messageService;
+        this.conversationService = conversationService;
     }
 
     @PostMapping
@@ -69,6 +73,17 @@ public class ReplyController {
 
         ReplyReference saved = replyRepository.save(reply);
         return ResponseEntity.ok(ReplyResponse.from(saved));
+    }
+
+    @GetMapping("/conversation/{conversationId}")
+    public ResponseEntity<List<ReplyResponse>> getRepliesForConversation(
+        @AuthenticationPrincipal com.chatsphere.auth.AuthUserDetails currentUser,
+        @PathVariable UUID conversationId
+    ) {
+        conversationService.requireParticipant(conversationId, currentUser.id());
+        return ResponseEntity.ok(replyRepository.findByConversationId(conversationId).stream()
+            .map(ReplyResponse::from)
+            .toList());
     }
 
     @GetMapping("/message/{messageId}")

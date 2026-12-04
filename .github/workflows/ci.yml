@@ -71,3 +71,102 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  container-storage:
+    name: Container storage (Docker)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: chatsphere
+          POSTGRES_USER: chatsphere
+          POSTGRES_PASSWORD: chatsphere
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U chatsphere -d chatsphere"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Docker is present on GitHub-hosted runners, but the check is skipped cleanly on any
+      # runner without a daemon instead of failing the whole pipeline.
+      - name: Detect Docker
+        id: docker
+        run: |
+          if docker info >/dev/null 2>&1; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Docker is not available in this job; skipping the container storage check."
+          fi
+
+      - name: Build backend image
+        if: steps.docker.outputs.available == 'true'
+        working-directory: backend
+        run: docker build -t chatsphere-api:ci .
+
+      # Boots the exact prod configuration used by the hosted demo: DATABASE_URL translation,
+      # Redis presence, Kafka listeners disabled, no broker at all.
+      - name: Boot image with the prod profile
+        if: steps.docker.outputs.available == 'true'
+        run: |
+          docker run -d --name chatsphere-api-ci --network host \
+            -e SPRING_PROFILES_ACTIVE=prod \
+            -e DATABASE_URL=postgresql://chatsphere:chatsphere@localhost:5432/chatsphere \
+            -e POSTGRES_USER=chatsphere \
+            -e POSTGRES_PASSWORD=chatsphere \
+            -e SPRING_DATA_REDIS_HOST=localhost \
+            -e KAFKA_LISTENER_AUTO_STARTUP=false \
+            -e OUTBOX_DISPATCH_ENABLED=false \
+            -e SESSION_COOKIE_SECURE=false \
+            -e SERVER_PORT=8080 \
+            chatsphere-api:ci
+
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://localhost:8080/actuator/health -o /tmp/health.json; then
+              break
+            fi
+            if ! docker ps --format '{{.Names}}' | grep -qx chatsphere-api-ci; then
+              echo "::error::The API container exited before becoming healthy."
+              docker logs chatsphere-api-ci
+              exit 1
+            fi
+            sleep 3
+          done
+
+          cat /tmp/health.json
+          grep -q '"status":"UP"' /tmp/health.json
+
+      - name: Assert /app/attachments is writable by the app user
+        if: steps.docker.outputs.available == 'true'
+        run: |
+          uid=$(docker exec chatsphere-api-ci id -u)
+          echo "container uid: $uid"
+          test "$uid" != "0"
+
+          docker exec chatsphere-api-ci sh -c '
+            set -e
+            test -d /app/attachments
+            test -w /app/attachments
+            echo probe > /app/attachments/.ci-write-probe
+            cat /app/attachments/.ci-write-probe
+            rm /app/attachments/.ci-write-probe
+          '
+
+      - name: Container logs on failure
+        if: failure() && steps.docker.outputs.available == 'true'
+        run: docker logs chatsphere-api-ci || true
+
+      - name: Clean up
+        if: always() && steps.docker.outputs.available == 'true'
+        run: docker rm -f chatsphere-api-ci || true

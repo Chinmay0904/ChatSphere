@@ -324,10 +324,52 @@ subscriptions close the STOMP session, and every SEND is authorized by the serve
 
 ---
 
-## Not implemented yet (contract only) 🟡
+## Advanced messaging endpoints (Phase 9) ✅
 
-Attachments, message edit/delete, message search, notifications, rate limiting and distributed
-presence remain out of scope for Phases 1–5.
+All paths are under `/api/v1`, require an authenticated session and authorize per conversation.
+An attachment or report touching a message the caller cannot read is rejected with `403`/`404`.
+
+| Endpoint | Method | Purpose |
+|---|---|---|
+| `/attachments/upload?messageId=&durationMs=` | POST | Multipart upload against the caller's own message (50 MB limit) |
+| `/attachments/download/{storageKey}` | GET | Authorized inline download for any conversation participant |
+| `/attachments/conversation/{conversationId}` | GET | All attachments in a thread, for hydrating messages |
+| `/attachments/message/{messageId}` | GET | Attachments for one message |
+| `/attachments/delete/{attachmentId}` | PATCH | Uploader-only delete |
+| `/reactions` | POST | Add reaction; duplicate emoji for the same user is idempotent (`409` with row) |
+| `/reactions/remove/{messageId}` | PATCH | Remove the caller's reaction by emoji |
+| `/reactions/conversation/{conversationId}` | GET | All reactions in a thread |
+| `/reactions/message/{messageId}` | GET | Reactions for one message |
+| `/replies` | POST | Link an existing reply message to its original |
+| `/replies/conversation/{conversationId}` | GET | All reply links in a thread |
+| `/replies/message/{messageId}` | GET | Reply link for one message |
+| `/replies/original/{messageId}` | GET | Replies pointing at a message |
+| `/blocks` | POST | Block a user (idempotent guard, no self-block) |
+| `/blocks/{userId}` | DELETE | Unblock; blocker only |
+| `/blocks/blocked` | GET | Blocked user ids for the caller |
+| `/blocks/is-blocked/{userId}` | GET | Whether the caller blocked that user |
+| `/reports` | POST | Report a message; one report per reporter+message |
+| `/reports/my-reports` | GET | The caller's own reports |
+| `/reports/status/{reportId}` | GET | Status, reporter only |
+| `/reports/status/{reportId}` | PATCH | Mark resolved, reporter only |
+| `/sessions/active` | GET | Active device rows for the caller |
+| `/sessions/{sessionId}` | DELETE | Revoke a session row owned by the caller |
+| `/sessions/revoke-all-except/{sessionId}` | POST | Revoke the caller's other session rows |
+
+**Blocking is enforced on send:** for a `DIRECT` conversation, if either participant has blocked
+the other, `POST /conversations/{id}/messages` returns `422` and no row is written.
+
+Storage notes: attachments are written under `app.attachment.storage-path` (default
+`./attachments`) with generated storage keys; responses expose `downloadUrl`.
+
+### Still open 🟡
+
+- Message search is available from the chat header; results jump to the matching message when it is already loaded in the thread.
+- `user_sessions` rows are not yet issued by login, so the session endpoints return an empty list
+  and revoking a row does not invalidate the HTTP session. Multi-device revocation needs a
+  session-id filter before it can be exposed as a working device manager.
+- Reactions, replies and attachments are polled by the open thread (15–30 s) instead of being
+  pushed over STOMP.
 
 ---
 

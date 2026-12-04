@@ -44,6 +44,48 @@ export interface ChatMessage {
   recipientCount?: number;
 }
 
+/** A file, image or voice note uploaded against a message. */
+export interface MessageAttachment {
+  id: string;
+  messageId: string;
+  originalFilename: string;
+  mimeType: string;
+  sizeBytes: number;
+  downloadUrl: string;
+  durationMs: number | null;
+  createdAt: string;
+  createdBy: string;
+}
+
+/** One emoji reaction left by one user on one message. */
+export interface MessageReaction {
+  id: string;
+  messageId: string;
+  userId: string;
+  emoji: string;
+  createdAt: string;
+}
+
+/** The quoted link between a reply and the message it answers. */
+export interface MessageReply {
+  id: string;
+  messageId: string;
+  originalMessageId: string;
+  quotedPreview: string;
+  createdAt: string;
+}
+
+/** One signed-in device from GET /sessions/active. */
+export interface ActiveSession {
+  id: string;
+  deviceName: string | null;
+  ipAddress: string | null;
+  createdAt: string;
+  lastActivityAt: string;
+  expiresAt: string;
+  current?: boolean;
+}
+
 /** Live connection state shown in the UI. */
 export type ConnectionStatus = 'CONNECTING' | 'CONNECTED' | 'RECONNECTING' | 'FAILED';
 
